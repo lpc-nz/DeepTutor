@@ -86,6 +86,7 @@ from deeptutor.services.prompt import get_prompt_manager
 from deeptutor.services.prompt.language import append_language_directive
 from deeptutor.services.sandbox import exec_capability_available
 from deeptutor.utils.json_parser import parse_json_response
+from deeptutor.utils.vietnamese import nfc
 
 logger = logging.getLogger(__name__)
 
@@ -1514,10 +1515,10 @@ class QuestionPipeline:
             # literal "true"/"false". Coerce any Chinese / casing variants the
             # model might emit before the rest of the pipeline sees them.
             normalized["options"] = None
-            raw_ans = normalized["correct_answer"].lower()
-            if raw_ans in {"true", "t", "对", "正确", "yes", "y", "1"}:
+            raw_ans = nfc(normalized["correct_answer"]).lower()
+            if raw_ans in {"true", "t", "对", "正确", "đúng", "yes", "y", "1"}:
                 normalized["correct_answer"] = "true"
-            elif raw_ans in {"false", "f", "错", "错误", "no", "n", "0"}:
+            elif raw_ans in {"false", "f", "错", "错误", "sai", "no", "n", "0"}:
                 normalized["correct_answer"] = "false"
         else:
             normalized["options"] = None

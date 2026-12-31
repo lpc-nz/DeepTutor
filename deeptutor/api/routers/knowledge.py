@@ -142,7 +142,11 @@ def format_bytes_human_readable(size_bytes: int) -> str:
 
 
 _kb_base_dir = PROJECT_ROOT / "data" / "knowledge_bases"
-DEFAULT_KB_ALIASES = {"", "default", "current", "selected", "默认", "默认知识库", "当前知识库"}
+DEFAULT_KB_ALIASES = {"", "default", "current", "selected", "默认", "默认知识库", "当前知识库"} | {
+    "mặc định",
+    "cơ sở tri thức mặc định",
+    "cơ sở tri thức hiện tại",
+}
 
 # Lazy initialization
 kb_manager = None
@@ -277,6 +281,7 @@ from deeptutor.services.config.lightrag_roles import (
     LightRagIndexingSelection,
     LightRagRoleModels,
 )
+from deeptutor.utils.vietnamese import nfc
 
 
 class IndexingLLMSelectionRequest(BaseModel):
@@ -953,7 +958,7 @@ def _resolve_registered_kb_name(manager: KnowledgeBaseManager, kb_name: str | No
     if requested and requested in kb_names:
         return requested
 
-    if requested.lower() in DEFAULT_KB_ALIASES:
+    if nfc(requested).lower() in DEFAULT_KB_ALIASES:
         default_kb = manager.get_default()
         if default_kb and default_kb in kb_names:
             return default_kb

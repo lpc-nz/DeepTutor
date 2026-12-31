@@ -17,6 +17,7 @@ from deeptutor.knowledge.manifest import (
     build_manifest,
     document_root,
 )
+from deeptutor.utils.vietnamese import nfc
 
 from .context import get_current_user
 from .grants import load_grant
@@ -25,7 +26,11 @@ from .paths import get_account_path_service, get_admin_path_service, get_current
 
 ADMIN_PREFIX = "admin:kb:"
 USER_PREFIX = "user:kb:"
-DEFAULT_KB_ALIASES = {"", "default", "current", "selected", "默认", "默认知识库", "当前知识库"}
+DEFAULT_KB_ALIASES = {"", "default", "current", "selected", "默认", "默认知识库", "当前知识库"} | {
+    "mặc định",
+    "cơ sở tri thức mặc định",
+    "cơ sở tri thức hiện tại",
+}
 
 
 @lru_cache(maxsize=128)
@@ -162,7 +167,7 @@ def _resolve_kb(kb_ref: str, *, require_write: bool = False) -> KnowledgeResourc
             read_only=False,
         )
 
-    if name.lower() in DEFAULT_KB_ALIASES:
+    if nfc(name).lower() in DEFAULT_KB_ALIASES:
         resolved = _resolve_default_or_name(user_manager, name)
         return KnowledgeResource(
             id=f"user:kb:{resolved}",
@@ -206,7 +211,7 @@ def _resolve_default_or_name(manager: KnowledgeBaseManager, name: str) -> str:
     names = manager.list_knowledge_bases()
     if requested and requested in names:
         return requested
-    if requested.lower() in DEFAULT_KB_ALIASES:
+    if nfc(requested).lower() in DEFAULT_KB_ALIASES:
         default_kb = manager.get_default()
         if default_kb and default_kb in names:
             return default_kb

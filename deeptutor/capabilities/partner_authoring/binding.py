@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from deeptutor.core.context import UnifiedContext
+from deeptutor.utils.vietnamese import nfc, words
 
 PARTNER_AUTHORING_CAPABILITY_NAME = "partner_authoring"
 
@@ -28,8 +29,32 @@ _EN_OBJECT = (
     r"\s+(?:partners?|companions?|tutors?|mentors?|coach(?:es)?|study\s+budd(?:y|ies))(?![\w-])"
 )
 
+_VI_FOR_ME = words("cho tôi", "cho mình", "cho em", "giúp tôi", "giúp mình", "giúp em", "ra")
+_VI_ONE = words("một")
+# Unaccented "thêm" is the English word "them", and "cần" is "can", so those
+# verbs count only when followed by "một".
+_VI_ACTION = (
+    rf"(?:{words('tạo', 'thiết kế', 'làm cho tôi', 'làm cho mình', 'làm cho em')}"
+    rf"(?:\s+{_VI_FOR_ME})?(?:\s+(?:{_VI_ONE}|1))?"
+    rf"|{words('thêm', 'muốn có', 'muốn', 'cần')}(?:\s+{_VI_FOR_ME})?\s+{_VI_ONE})"
+)
+_VI_CLASSIFIER = rf"(?:\s+{words('người', 'con', 'vị')})?(?:\s+{words('mới')})?"
+_VI_OBJECT = r"\s+" + words(
+    "partner",
+    "tutor",
+    "mentor",
+    "coach",
+    "gia sư",
+    "trợ giảng",
+    "bạn đồng hành",
+    "bạn học",
+    "người hướng dẫn",
+    "huấn luyện viên",
+)
+
 _AUTHORING_REQUEST = re.compile(
-    rf"{_ZH_ACTION}{_ZH_GAP}{_ZH_OBJECT}|{_EN_ACTION}{_EN_DETERMINER}{_EN_GAP}{_EN_OBJECT}",
+    rf"{_ZH_ACTION}{_ZH_GAP}{_ZH_OBJECT}|{_EN_ACTION}{_EN_DETERMINER}{_EN_GAP}{_EN_OBJECT}"
+    rf"|{_VI_ACTION}{_VI_CLASSIFIER}{_VI_OBJECT}",
     re.IGNORECASE,
 )
 _QUOTED_OR_CODE = re.compile(
@@ -41,11 +66,14 @@ _QUOTED_OR_CODE = re.compile(
 _CLAUSE_END = re.compile(r"[。！？!?；;，,\n]")
 _NEGATED_ACTION = re.compile(
     r"(?:\b(?:don't|do\s+not|never|not|can't|cannot)\s*(?:want|need)?(?:\s+(?:you\s+)?to)?\s*"
-    r"|(?:不|别|不要|不用|无需|不必|不想(?:让你)?|不需要)\s*)$",
+    r"|(?:不|别|不要|不用|无需|不必|不想(?:让你)?|不需要)\s*"
+    rf"|{words('đừng', 'không', 'chưa', 'khỏi')}"
+    rf"(?:\s+{words('cần', 'muốn', 'nên', 'phải')})?(?:\s+{words('bạn', 'em')})?\s*)$",
     re.IGNORECASE,
 )
 _MENTION_QUESTION = re.compile(
-    r"^\s*(?:(?:explain\s+)?(?:why|how|what)\b|(?:请)?(?:解释)?(?:为什么|为何|怎么|如何))",
+    r"^\s*(?:(?:explain\s+)?(?:why|how|what)\b|(?:请)?(?:解释)?(?:为什么|为何|怎么|如何)"
+    rf"|{words('tại sao', 'vì sao', 'làm sao', 'làm thế nào', 'giải thích', 'cách')})",
     re.IGNORECASE,
 )
 _NON_PARTNER_TARGET = re.compile(
@@ -68,7 +96,7 @@ def partner_authoring_trigger(context: UnifiedContext) -> str | None:
         return None
     if context.active_capability == PARTNER_AUTHORING_CAPABILITY_NAME:
         return "explicit"
-    text = str(context.user_message or "")
+    text = nfc(str(context.user_message or ""))
     quoted = [match.span() for match in _QUOTED_OR_CODE.finditer(text)]
     for match in _AUTHORING_REQUEST.finditer(text):
         # Mentioning a request inside a quotation or code sample is not an

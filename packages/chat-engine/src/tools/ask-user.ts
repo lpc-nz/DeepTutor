@@ -59,7 +59,7 @@ export function askPayload(args: JsonRecord): JsonRecord {
       if (
         !label ||
         labels.has(key(label)) ||
-        (free && ["other", "其他", "其它"].includes(key(label)))
+        (free && ["other", "其他", "其它", "khác"].includes(key(label)))
       )
         continue;
       const body = description?.replace(/\s+/g, " ").toLowerCase();

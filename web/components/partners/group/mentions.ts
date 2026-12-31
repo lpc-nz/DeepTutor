@@ -10,8 +10,11 @@
 
 import type { PartnerGroupMember } from "@/lib/partner-groups-api";
 
-/** Tokens that address the whole panel, in both supported UI languages. */
+/** Tokens that address the whole panel, in every language we read. */
 const EVERYONE_TOKENS = new Set(["all", "everyone", "所有人", "全部", "大家"]);
+
+/** Vietnamese "everyone" is two words, which the token pattern cannot capture. */
+const EVERYONE_PHRASES = /^(?:mọi người|tất cả)(?![\p{L}\p{N}_])/u;
 
 /** A raw @token stops at whitespace, another @, or sentence punctuation. */
 const MENTION_TOKEN = /(?<![\w@])@([^\s@,，、:：;；!?！？。.]+)/g;
@@ -67,6 +70,10 @@ export function resolveMentions(
     }
     // Multi-word display name: match the longest alias present at this offset.
     const rest = text.slice((match.index ?? 0) + 1).toLowerCase();
+    if (EVERYONE_PHRASES.test(rest.normalize("NFC"))) {
+      everyone = true;
+      continue;
+    }
     const spanned = [...aliases.keys()]
       .filter((alias) => alias.includes(" ") && rest.startsWith(alias))
       .sort((a, b) => b.length - a.length)[0];

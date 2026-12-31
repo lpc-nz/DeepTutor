@@ -10,19 +10,21 @@ from pathlib import Path
 import re
 import zipfile
 
+from deeptutor.utils.vietnamese import nfc
+
 MAX_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 500
 MAX_CELL = 20000
 MAX_COLUMNS = 64
 ALIASES = {
-    "question": ("question", "题目", "题干"),
-    "question_type": ("question_type", "type", "题型"),
-    "correct_answer": ("correct_answer", "answer", "答案", "正确答案"),
-    "explanation": ("explanation", "解析"),
-    "difficulty": ("difficulty", "难度"),
-    "tags": ("tags", "标签", "分类"),
-    "user_answer": ("user_answer", "我的答案", "作答"),
-    "options": ("options", "选项"),
+    "question": ("question", "题目", "题干", "câu hỏi", "đề bài"),
+    "question_type": ("question_type", "type", "题型", "loại câu hỏi"),
+    "correct_answer": ("correct_answer", "answer", "答案", "正确答案", "đáp án", "đáp án đúng"),
+    "explanation": ("explanation", "解析", "giải thích"),
+    "difficulty": ("difficulty", "难度", "độ khó"),
+    "tags": ("tags", "标签", "分类", "thẻ", "nhãn", "phân loại"),
+    "user_answer": ("user_answer", "我的答案", "作答", "câu trả lời của tôi", "bài làm"),
+    "options": ("options", "选项", "lựa chọn", "phương án"),
 }
 TYPES = {
     "single_choice": "single_choice",
@@ -42,6 +44,16 @@ TYPES = {
     "short_answer": "short_answer",
     "简答": "short_answer",
     "简答题": "short_answer",
+    "một đáp án": "single_choice",
+    "trắc nghiệm": "single_choice",
+    "nhiều đáp án": "multi_choice",
+    "nhiều lựa chọn": "multi_choice",
+    "đúng sai": "true_false",
+    "đúng/sai": "true_false",
+    "điền khuyết": "fill_blank",
+    "điền vào chỗ trống": "fill_blank",
+    "tự luận": "short_answer",
+    "trả lời ngắn": "short_answer",
     "essay": "short_answer",
     "free_response": "short_answer",
 }
@@ -116,7 +128,7 @@ def parse_rows(data: bytes, filename: str) -> list[tuple[int, dict]]:
         raise ValueError("Supported formats: .xlsx, .csv, .tsv and .json")
     if not rows:
         raise ValueError("The file is empty")
-    headers = [_cell(value).lower() for value in rows[0]]
+    headers = [nfc(_cell(value)).lower() for value in rows[0]]
     nonempty = [header for header in headers if header]
     if len(nonempty) != len(set(nonempty)):
         raise ValueError("Column names must be unique")
@@ -130,7 +142,7 @@ def parse_rows(data: bytes, filename: str) -> list[tuple[int, dict]]:
 
 
 def normalize_question(raw: dict) -> dict:
-    row = {str(key).strip().lower(): value for key, value in raw.items()}
+    row = {nfc(str(key)).strip().lower(): value for key, value in raw.items()}
     fields = {key: next((row[a] for a in names if a in row), "") for key, names in ALIASES.items()}
     question, answer = _cell(fields["question"]), _cell(fields["correct_answer"])
     if not question or not answer:
@@ -146,20 +158,27 @@ def normalize_question(raw: dict) -> dict:
         str(key).strip().upper(): _cell(value) for key, value in options.items() if _cell(value)
     }
     for letter in "ABCDEFGHIJ":
-        value = row.get(letter.lower(), row.get(f"选项{letter.lower()}", ""))
+        names = (
+            letter.lower(),
+            f"选项{letter.lower()}",
+            f"lựa chọn {letter.lower()}",
+            f"phương án {letter.lower()}",
+        )
+        value = next((row[name] for name in names if name in row), "")
         if _cell(value):
             options[letter] = _cell(value)
-    raw_type = _cell(fields["question_type"]).lower()
+    raw_type = nfc(_cell(fields["question_type"])).lower()
     kind = TYPES.get(raw_type) if raw_type else ("single_choice" if options else "short_answer")
     if kind is None:
         raise ValueError("Unknown question type")
     if kind == "true_false":
-        truths = {"true", "正确", "对", "是", "t", "1"}
-        falses = {"false", "错误", "错", "否", "f", "0"}
-        if answer.lower() not in truths | falses:
+        truths = {"true", "正确", "对", "是", "đúng", "t", "1"}
+        falses = {"false", "错误", "错", "否", "sai", "f", "0"}
+        answer = nfc(answer).lower()
+        if answer not in truths | falses:
             raise ValueError("A true/false answer must be true or false")
         options = {"T": "True", "F": "False"}
-        answer = "T" if answer.lower() in truths else "F"
+        answer = "T" if answer in truths else "F"
     if kind in {"single_choice", "multi_choice"}:
         if len(options) < 2:
             raise ValueError("Choice questions need at least two options")

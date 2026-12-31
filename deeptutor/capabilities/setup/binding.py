@@ -29,6 +29,7 @@ import re
 from typing import Any
 
 from deeptutor.core.context import UnifiedContext
+from deeptutor.utils.vietnamese import nfc, words
 
 _GAPS_CACHE_KEY = "_setup_gaps"
 _ACTIVE_CACHE_KEY = "_setup_active"
@@ -177,14 +178,66 @@ _DIRECT_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# Kept apart from the patterns above: unaccented Vietnamese verbs collide with
+# English ("doi", "bat"), so they only pair with a Vietnamese object.
+_VI_ACTION_PATTERN = re.compile(
+    words(
+        "cài đặt",
+        "thiết lập",
+        "cấu hình",
+        "đổi",
+        "chuyển",
+        "thay đổi",
+        "bật",
+        "cài",
+        "tải về",
+        "tải xuống",
+    ),
+    re.IGNORECASE,
+)
+_VI_OBJECT_PATTERN = re.compile(
+    words("ngôn ngữ") + rf"(?!\s+{words('lập trình')})|"
+    + words(
+        "giao diện",
+        "theme",
+        "mô hình ngôn ngữ",
+        "mô hình chat",
+        "mô hình trò chuyện",
+        "mô hình nhúng",
+        "mô hình embedding",
+        "mô hình mặc định",
+        "bộ phân tích",
+        "công cụ phân tích",
+        "công cụ tìm kiếm",
+        "tìm kiếm web",
+        "nhà cung cấp",
+        "tùy chọn",
+        "tuỳ chọn",
+    ),
+    re.IGNORECASE,
+)
+_VI_DIRECT_PATTERN = re.compile(
+    words(
+        "cấu hình deeptutor",
+        "cài đặt deeptutor",
+        "thiết lập deeptutor",
+        "giúp tôi cấu hình",
+        "giúp mình cấu hình",
+        "giúp em cấu hình",
+    ),
+    re.IGNORECASE,
+)
+
 
 def message_signals_setup(message: str) -> bool:
-    text = str(message or "")
+    text = nfc(str(message or ""))
     if not text.strip():
         return False
-    if _DIRECT_PATTERN.search(text):
+    if _DIRECT_PATTERN.search(text) or _VI_DIRECT_PATTERN.search(text):
         return True
-    return bool(_ACTION_PATTERN.search(text) and _OBJECT_PATTERN.search(text))
+    if _ACTION_PATTERN.search(text) and _OBJECT_PATTERN.search(text):
+        return True
+    return bool(_VI_ACTION_PATTERN.search(text) and _VI_OBJECT_PATTERN.search(text))
 
 
 def _intro_pending(context: UnifiedContext) -> bool:
