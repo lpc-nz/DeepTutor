@@ -19,6 +19,7 @@ from deeptutor.utils.text_display import (
     decode_escaped_unicode_for_display,
     inline_formatting_markers,
 )
+from deeptutor.utils.vietnamese import nfc, words
 
 if TYPE_CHECKING:
     from deeptutor.learning.models import MasteryInteraction, PendingQuestion
@@ -148,7 +149,10 @@ def resolve_answer(answer: str, options: dict[str, str]) -> str:
 
 def _squeezed(value: str) -> str:
     """Case-folded with all whitespace removed, for comparing formulas."""
-    return "".join(str(value or "").split()).casefold()
+    return "".join(nfc(str(value or "")).split()).casefold()
+
+
+_LATIN = r"[0-9A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ]"
 
 
 def _mentioned_labels(text: str, labels: Iterable[str]) -> list[str]:
@@ -157,12 +161,13 @@ def _mentioned_labels(text: str, labels: Iterable[str]) -> list[str]:
     ``\\b`` is useless here: Chinese is word-character too, so ``"选C"`` has no
     word boundary before the ``C``. The guard is therefore "not glued to
     another latin letter or digit", which accepts ``选C`` / ``答案是 C`` /
-    ``C。`` and rejects the ``C`` inside ``ABC``.
+    ``C。`` and rejects the ``C`` inside ``ABC``. Accented Latin letters count
+    too, or the Vietnamese "bạn" would name option B.
     """
     return [
         label
         for label in labels
-        if re.search(rf"(?<![0-9A-Za-z]){re.escape(label)}(?![0-9A-Za-z])", text, re.IGNORECASE)
+        if re.search(rf"(?<!{_LATIN}){re.escape(label)}(?!{_LATIN})", text, re.IGNORECASE)
     ]
 
 
@@ -179,7 +184,7 @@ def resolve_choice_submission(answer: str, options: dict[str, str]) -> str:
     Registration stays separately forgiving of a model-supplied body fragment
     through :func:`resolve_answer`.
     """
-    candidate = str(answer or "").strip()
+    candidate = nfc(str(answer or "")).strip()
     if not candidate:
         return ""
     key = candidate.upper()
@@ -205,7 +210,7 @@ def is_readable_choice_answer(answer: str, options: list[str] | dict[str, str]) 
     option_map = parse_options(options) if isinstance(options, list) else options
     if not option_map:
         return False
-    candidate = str(answer or "").strip()
+    candidate = nfc(str(answer or "")).strip()
     resolved = resolve_choice_submission(candidate, option_map)
     if not resolved:
         return False
@@ -224,7 +229,17 @@ def is_readable_choice_answer(answer: str, options: list[str] | dict[str, str]) 
     # such as "why is B wrong?" used to resolve to B and freeze the gate.
     if re.search(
         r"[?？]|\b(?:why|what|how|can|could|would|explain)\b|"
-        r"(?:为什么|为何|怎么|如何|什么|解释一下|请解释)",
+        r"(?:为什么|为何|怎么|如何|什么|解释一下|请解释)|"
+        + words(
+            "tại sao",
+            "vì sao",
+            "sao lại",
+            "thế nào",
+            "giải thích",
+            "là gì",
+            "được không",
+            "phải không",
+        ),
         candidate,
         re.IGNORECASE,
     ):
@@ -235,7 +250,9 @@ def is_readable_choice_answer(answer: str, options: list[str] | dict[str, str]) 
         re.search(
             rf"(?:\b(?:answer(?:\s+is)?|choose|pick|select|"
             rf"think(?:\s+it(?:'s|\s+is))?|go\s+with)\s*(?:option\s*)?{label}\b|"
-            rf"(?:答案(?:是|为)?|我?选(?:择)?|应该是|我觉得是)\s*{label})",
+            rf"(?:答案(?:是|为)?|我?选(?:择)?|应该是|我觉得是)\s*{label}|"
+            rf"(?:{words('đáp án là', 'đáp án', 'chọn đáp án', 'chọn câu', 'chọn', 'chắc là', 'nghĩ là')})"
+            rf"\s*{label}(?!{_LATIN}))",
             candidate,
             re.IGNORECASE,
         )

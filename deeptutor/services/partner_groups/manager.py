@@ -32,6 +32,7 @@ from deeptutor.services.partners import (
     get_partner_manager,
     slugify_partner_id,
 )
+from deeptutor.utils.vietnamese import nfc
 
 if TYPE_CHECKING:
     from .consultation import ConsultationWindow
@@ -41,6 +42,8 @@ GroupEmitter = Callable[[dict[str, Any]], Awaitable[None]]
 _LIVE_REPLAY_MAX_FRAMES = 512
 _LIVE_REPLAY_MAX_TURNS = 64
 _MENTION_PATTERN = re.compile(r"(?<![\w@])@([^\s@,，:：;；!?！？。.]+)")
+# A mention token stops at whitespace, so the two-word forms are folded first.
+_VI_EVERYONE = re.compile(r"(?<![\w@])@(?:mọi người|tất cả)(?!\w)", re.IGNORECASE)
 _ROUND_CONTEXT_HEADING = "Messages already produced this round:"
 _ROUND_SUMMARY_INSTRUCTION = (
     "Summarize only the completed round in the public context. Produce exactly three "
@@ -1208,13 +1211,14 @@ class PartnerGroupManager:
             raw_mentions = [_normalize_mention(value) for value in mentions]
         else:
             raw_mentions = [
-                _normalize_mention(value) for value in _MENTION_PATTERN.findall(content)
+                _normalize_mention(value)
+                for value in _MENTION_PATTERN.findall(_VI_EVERYONE.sub("@all", nfc(content)))
             ]
         raw_mentions = [value for value in raw_mentions if value]
         if not raw_mentions:
             return MentionResolution(tuple(group.member_ids), ())
 
-        all_aliases = {"all", "所有人", "全部"}
+        all_aliases = {"all", "所有人", "全部", "mọi người", "tất cả"}
         unknown = tuple(
             dict.fromkeys(
                 f"@{value}"

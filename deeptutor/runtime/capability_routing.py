@@ -6,6 +6,8 @@ from dataclasses import dataclass
 import re
 from typing import Any
 
+from deeptutor.utils.vietnamese import nfc, words
+
 
 @dataclass(frozen=True)
 class CapabilityRoute:
@@ -41,6 +43,21 @@ _QUIZ_PATTERNS = (
         re.IGNORECASE,
     ),
     re.compile(r"(?:给我出|帮我出|生成|创建)[^.!?\n]{0,20}(?:测验|考试|测试)题?"),
+    re.compile(
+        # "ngoài ra" (besides) and "đưa ra" (put forward) are not a request to set a paper.
+        "(?<!ngoài )(?<!ngoai )(?<!đưa )(?<!dua )"
+        + words("tạo", "soạn", "ra", "làm cho tôi", "làm cho mình", "làm cho em")
+        + r"[^.!?\n]{0,40}"
+        + words(
+            "câu hỏi trắc nghiệm",
+            "câu hỏi kiểm tra",
+            "bộ câu hỏi",
+            "bài trắc nghiệm",
+            "đề kiểm tra",
+            "đề thi",
+        ),
+        re.IGNORECASE,
+    ),
 )
 
 _QUIZ_REASON = "The user explicitly asked to generate a quiz question set."
@@ -72,7 +89,7 @@ def route_explicit_quiz_request(
     if str(workspace_mode or "").strip():
         return None
 
-    message = str(content or "").strip()
+    message = nfc(str(content or "").strip())
     if not message or not any(pattern.search(message) for pattern in _QUIZ_PATTERNS):
         return None
 

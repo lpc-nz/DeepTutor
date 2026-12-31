@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 
 from deeptutor.core.errors import AccessError
+from deeptutor.utils.vietnamese import nfc
 
 library_request: ContextVar[bool] = ContextVar("knowledge_library_request", default=False)
 # The workspace whose library page made a library request. Library requests
@@ -217,7 +218,7 @@ def resolve_selected(kb_ref: str, selected: list[str], *, require_write=False):
     matches = [
         rid for rid in selected if (parse_kb_id(rid) or _strip_resource_prefix(rid))[1] == name
     ]
-    if not matches and name.lower() in DEFAULT_KB_ALIASES:
+    if not matches and nfc(name).lower() in DEFAULT_KB_ALIASES:
         matches = selected[:1]
     if len(matches) == 1 and parse_kb_id(kb_ref) is None and not kb_ref.startswith("admin:kb:"):
         return resolve_qualified(matches[0], require_write=require_write)

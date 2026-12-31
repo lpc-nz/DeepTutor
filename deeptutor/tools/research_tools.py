@@ -17,6 +17,7 @@ from deeptutor.services.research.primitives import (
     audit_checks,
     literature,
 )
+from deeptutor.utils.vietnamese import nfc, words
 
 SCIENTIFIC_TOOL_NAMES = ("preprint", "research_audit", "research_lit")
 
@@ -27,8 +28,14 @@ def scientific_context(message: str, capability: str = "", enabled_tools=()) -> 
         or "paper_search" in enabled_tools
         or bool(
             re.search(
-                r"arxiv|alphaxiv|literature review|paper.{0,40}(?:audit|code|reproduc)|论文|文献综述|复现",
-                message,
+                r"arxiv|alphaxiv|literature review|paper.{0,40}(?:audit|code|reproduc)|论文|文献综述|复现|"
+                + words(
+                    "tổng quan tài liệu",
+                    "bài báo khoa học",
+                    "tái lập kết quả",
+                    "tái hiện kết quả",
+                ),
+                nfc(message),
                 re.I,
             )
         )
